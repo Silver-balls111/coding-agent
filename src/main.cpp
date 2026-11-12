@@ -7,7 +7,7 @@
 
 using json = nlohmann::json;
 
-int main(int argc, char* argv[]) {
+int main(int argc, char *argv[]) {
     if (argc < 3 || std::string(argv[1]) != "-p") {
         std::cerr << "Expected first argument to be '-p'" << std::endl;
         return 1;
@@ -20,12 +20,13 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    const char* api_key_env = std::getenv("OPENROUTER_API_KEY");
-    const char* base_url_env = std::getenv("OPENROUTER_BASE_URL");
-    const char* local_mode_env = std::getenv("LOCAL");
+    const char *api_key_env = std::getenv("OPENROUTER_API_KEY");
+    const char *base_url_env = std::getenv("OPENROUTER_BASE_URL");
+    const char *local_mode_env = std::getenv("LOCAL");
 
     std::string api_key = api_key_env ? api_key_env : "";
-    std::string base_url = base_url_env ? base_url_env : "https://openrouter.ai/api/v1";
+    std::string base_url =
+        base_url_env ? base_url_env : "https://openrouter.ai/api/v1";
     std::string local_mode = local_mode_env ? local_mode_env : "";
 
     if (api_key.empty()) {
@@ -39,22 +40,37 @@ int main(int argc, char* argv[]) {
     else
         model = "recursive/flint-v1.0:free";
 
+    json read_file = {
+        {"type", "function"},
+        {"function",
+         {
+             {"name", "read_file"},
+             {"description", "Read and return the contents of a file"},
+             {"parameters",
+              {
+                  {"type", "object"},
+                  {"properties",
+                   {{"file_path",
+                     {
+                         {"type", "string"},
+                         {"description", "The path of the file to read"},
+                     }}}},
+                  {"required", json::array({"file_path"})},
+              }},
+         }},
+    };
 
     json request_body = {
         {"model", model},
-        {"messages", json::array({
-            {{"role", "user"}, {"content", prompt}}
-        })}
+        {"messages", json::array({{{"role", "user"}, {"content", prompt}}})},
+        {"tools", json::array({read_file})},
     };
 
-    cpr::Response response = cpr::Post(
-        cpr::Url{base_url + "/chat/completions"},
-        cpr::Header{
-            {"Authorization", "Bearer " + api_key},
-            {"Content-Type", "application/json"}
-        },
-        cpr::Body{request_body.dump()}
-    );
+    cpr::Response response =
+        cpr::Post(cpr::Url{base_url + "/chat/completions"},
+                  cpr::Header{{"Authorization", "Bearer " + api_key},
+                              {"Content-Type", "application/json"}},
+                  cpr::Body{request_body.dump()});
 
     if (response.status_code != 200) {
         std::cerr << "HTTP error: " << response.status_code << std::endl;

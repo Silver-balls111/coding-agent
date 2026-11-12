@@ -7,6 +7,41 @@
 
 using json = nlohmann::json;
 
+std::vector<std::array<std::string, 2>> getKeyValue(std::string params){
+    std::vector<std::array<std::string, 2>> key_value;
+    char apos = '"';
+    size_t open {};
+    auto close {-1};
+
+    auto find_apos = [&]{
+        open = params.find(apos, close+1) + 1;
+        close = params.find(apos, open);
+    };
+
+    size_t last_apos = params.rfind(apos);
+    while (close != last_apos){
+        find_apos();
+        std::array<std::string, 2> kv;
+        kv[0] = params.substr(open, close-open);
+        find_apos();
+        kv[1] = params.substr(open, close-open);
+        key_value.push_back(kv);
+    }
+    return key_value;
+}
+
+void getFileContent(std::string& path){
+    std::ifstream file {path};
+    if (!file){
+        std::cerr << "couldn't open file: " << path;
+        return;
+    }
+    char ch;
+    while(file.get(ch)){
+        std::cout << ch;
+    }
+}
+
 int main(int argc, char *argv[]) {
     if (argc < 3 || std::string(argv[1]) != "-p") {
         std::cerr << "Expected first argument to be '-p'" << std::endl;
@@ -86,7 +121,20 @@ int main(int argc, char *argv[]) {
 
     // std::cerr << "Logs from your program will appear here!" << std::endl;
 
-    std::cout << result["choices"][0]["message"]["content"].get<std::string>();
+    auto message = result["choices"][0]["message"];
+    if (message.contains("tool_calls")) {
+        json tool_call = message["tool_calls"][0];
+        auto fun_name = tool_call["function"]["name"].get<std::string>();
+        auto fun_param = tool_call["function"]["arguments"].get<std::string>();
+
+        if (fun_name == "read_file"){
+            auto key_values = getKeyValue(fun_param);
+            auto path = key_values[0][1];
+            getFileContent(path);
+        }
+    }
+    else
+        std::cout << result["choices"][0]["message"]["content"].get<std::string>();
 
     return 0;
 }

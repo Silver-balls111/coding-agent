@@ -1,5 +1,4 @@
 #include <cstdlib>
-#include <cstring>
 #include <iostream>
 #include <string>
 
@@ -23,9 +22,11 @@ int main(int argc, char* argv[]) {
 
     const char* api_key_env = std::getenv("OPENROUTER_API_KEY");
     const char* base_url_env = std::getenv("OPENROUTER_BASE_URL");
+    const char* local_mode_env = std::getenv("LOCAL");
 
     std::string api_key = api_key_env ? api_key_env : "";
     std::string base_url = base_url_env ? base_url_env : "https://openrouter.ai/api/v1";
+    std::string local_mode = local_mode_env ? local_mode_env : "";
 
     if (api_key.empty()) {
         std::cerr << "OPENROUTER_API_KEY is not set" << std::endl;
@@ -33,10 +34,10 @@ int main(int argc, char* argv[]) {
     }
 
     std::string model;
-    if (!std::strcmp(argv[3], "-l"))
-        model = "recursive/flint-v1.0:free";
-    else
+    if (local_mode.empty())
         model = "anthropic/claude-haiku-4.5";
+    else
+        model = "recursive/flint-v1.0:free";
 
 
     json request_body = {

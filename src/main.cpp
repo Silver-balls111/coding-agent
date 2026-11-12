@@ -1,4 +1,5 @@
 #include <cstdlib>
+#include <cstring>
 #include <iostream>
 #include <string>
 
@@ -31,8 +32,15 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
+    std::string model;
+    if (!std::strcmp(argv[3], "-l"))
+        model = "recursive/flint-v1.0:free";
+    else
+        model = "anthropic/claude-haiku-4.5";
+
+
     json request_body = {
-        {"model", "anthropic/claude-haiku-4.5"},
+        {"model", model},
         {"messages", json::array({
             {{"role", "user"}, {"content", prompt}}
         })}
@@ -59,11 +67,9 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    // You can use print statements as follows for debugging, they'll be visible when running tests.
-    std::cerr << "Logs from your program will appear here!" << std::endl;
+    // std::cerr << "Logs from your program will appear here!" << std::endl;
 
-    // TODO: Uncomment the line below to pass the first stage
-    // std::cout << result["choices"][0]["message"]["content"].get<std::string>();
+    std::cout << result["choices"][0]["message"]["content"].get<std::string>();
 
     return 0;
 }

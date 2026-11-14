@@ -1,4 +1,5 @@
 #include <cstdlib>
+#include <format>
 #include <fstream>
 #include <iostream>
 #include <print>
@@ -10,8 +11,8 @@
 
 using json = nlohmann::json;
 
-std::string readFile(std::string& path){
-    std::ifstream file {path};
+std::string readFile(std::string &path) {
+    std::ifstream file{path};
     std::ostringstream ss;
     ss << file.rdbuf();
     return ss.str();
@@ -70,45 +71,72 @@ int main(int argc, char *argv[]) {
          }},
     };
 
-    json request_body = {
-        {"model", model},
-        {"messages", json::array({{{"role", "user"}, {"content", prompt}}})},
-        {"tools", json::array({read_file})},
-    };
+    json messages = json::array({
+        {
+            {"role", "user"},
+            {"content", prompt},
+        },
+    });
 
-    cpr::Response response =
-        cpr::Post(cpr::Url{base_url + "/chat/completions"},
-                  cpr::Header{{"Authorization", "Bearer " + api_key},
-                              {"Content-Type", "application/json"}},
-                  cpr::Body{request_body.dump()});
+    while (1) {
+        json request_body = {
+            {"model", model},
+            {"messages", messages},
+            {"tools", json::array({read_file})},
+        };
 
-    if (response.status_code != 200) {
-        std::cerr << "HTTP error: " << response.status_code << std::endl;
-        return 1;
-    }
+        cpr::Response response =
+            cpr::Post(cpr::Url{base_url + "/chat/completions"},
+                      cpr::Header{{"Authorization", "Bearer " + api_key},
+                                  {"Content-Type", "application/json"}},
+                      cpr::Body{request_body.dump()});
 
-    json result = json::parse(response.text);
-
-    if (!result.contains("choices") || result["choices"].empty()) {
-        std::cerr << "No choices in response" << std::endl;
-        return 1;
-    }
-
-    // std::cerr << "Logs from your program will appear here!" << std::endl;
-
-    auto message = result["choices"][0]["message"];
-    if (message.contains("tool_calls")) {
-        json tool_call = message["tool_calls"][0];
-        auto fun_name = tool_call["function"]["name"].get<std::string>();
-        auto fun_param = json::parse(tool_call["function"]["arguments"].get<std::string>());
-
-        if (fun_name == "read_file"){
-            auto path = fun_param["file_path"].get<std::string>();
-            std::println("{:?}", readFile(path));
+        if (response.status_code != 200) {
+            std::cerr << "HTTP error: " << response.status_code << std::endl;
+            return 1;
         }
+
+        json result = json::parse(response.text);
+
+        if (!result.contains("choices") || result["choices"].empty()) {
+            std::cerr << "No choices in response" << std::endl;
+            return 1;
+        }
+
+        // std::cerr << "Logs from your program will appear here!" << std::endl;
+
+        auto message = result["choices"][0]["message"];
+        messages.push_back(message);
+
+        if (message.contains("tool_calls")) {
+            json tool_call = message["tool_calls"][0];
+            for (json &tool_call : message["tool_calls"]) {
+                auto fun_name =
+                    tool_call["function"]["name"].get<std::string>();
+                auto fun_arg = json::parse(
+                    tool_call["function"]["arguments"].get<std::string>());
+
+                json tool_response;
+                if (fun_name == "read_file") {
+                    auto path = fun_arg["file_path"].get<std::string>();
+                    std::string file_content =
+                        std::format("{:?}", readFile(path));
+                    tool_response = {
+                        {"role", "tool"},
+                        {"tool_call_id", tool_call["id"]},
+                        {"content", file_content},
+                    };
+                }
+                messages.push_back(tool_response);
+            }
+        } else {
+            std::println("{}", message["content"].get<std::string>());
+            break;
+        }
+
+        if (result["choices"][0]["finish_reason"] == "stop")
+            break;
     }
-    else
-        std::cout << result["choices"][0]["message"]["content"].get<std::string>();
 
     return 0;
 }

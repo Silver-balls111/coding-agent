@@ -13,9 +13,21 @@ using json = nlohmann::json;
 
 std::string readFile(std::string &path) {
     std::ifstream file{path};
+    if (!file)
+        return std::strerror(errno);
     std::ostringstream ss;
     ss << file.rdbuf();
     return ss.str();
+}
+
+std::string writeFile(std::string &path, std::string& content) {
+    std::ofstream file{path};
+    if (!file)
+        return std::strerror(errno);
+    if (file << content)
+        return "File written successfully";
+    else
+        return std::strerror(errno);
 }
 
 int main(int argc, char *argv[]) {
@@ -71,6 +83,29 @@ int main(int argc, char *argv[]) {
          }},
     };
 
+    json write_file = json::parse(R"(
+        {
+          "type": "function",
+          "function": {
+            "name": "write_file",
+            "description": "Write content to a file",
+            "parameters": {
+              "type": "object",
+              "required": ["file_path", "content"],
+              "properties": {
+                "file_path": {
+                  "type": "string",
+                  "description": "The path of the file to write to"
+                },
+                "content": {
+                  "type": "string",
+                  "description": "The content to write to the file"
+                }
+              }
+            }
+          }
+        })");
+
     json messages = json::array({
         {
             {"role", "user"},
@@ -82,7 +117,7 @@ int main(int argc, char *argv[]) {
         json request_body = {
             {"model", model},
             {"messages", messages},
-            {"tools", json::array({read_file})},
+            {"tools", json::array({read_file, write_file})}, // read ({ as [
         };
 
         cpr::Response response =
@@ -104,6 +139,7 @@ int main(int argc, char *argv[]) {
         }
 
         // std::cerr << "Logs from your program will appear here!" << std::endl;
+        // std::cerr << request_body.dump(2);
 
         auto message = result["choices"][0]["message"];
         messages.push_back(message);
@@ -116,16 +152,20 @@ int main(int argc, char *argv[]) {
                 auto fun_arg = json::parse(
                     tool_call["function"]["arguments"].get<std::string>());
 
-                json tool_response;
+                json tool_response = {
+                    {"role", "tool"},
+                    {"tool_call_id", tool_call["id"]},
+                };
                 if (fun_name == "read_file") {
                     auto path = fun_arg["file_path"].get<std::string>();
                     std::string file_content =
                         std::format("{:?}", readFile(path));
-                    tool_response = {
-                        {"role", "tool"},
-                        {"tool_call_id", tool_call["id"]},
-                        {"content", file_content},
-                    };
+                    tool_response.push_back({"content", file_content});
+                } else if (fun_name == "write_file") {
+                    auto path = fun_arg["file_path"].get<std::string>();
+                    auto content = fun_arg["content"].get<std::string>();
+                    auto status = writeFile(path, content);
+                    tool_response.push_back({"content", content});
                 }
                 messages.push_back(tool_response);
             }

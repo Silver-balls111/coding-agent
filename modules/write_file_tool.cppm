@@ -1,0 +1,42 @@
+module;
+#include <nlohmann/json.hpp>
+export module write_file_m;
+import std;
+
+using json = nlohmann::json;
+
+// clang-format off
+export json wf_desc = json::parse(R"(
+    {
+        "type": "function",
+        "function": {
+            "name": "write_file",
+            "description": "Write content to a file",
+            "parameters": {
+                "type": "object",
+                "required": ["file_path", "content"],
+                "properties": {
+                    "file_path": {
+                        "type": "string",
+                        "description": "The path of the file to read"
+                    },
+                    "content": {
+                        "type": "string",
+                        "description": "The content to write to the file"
+                    }
+                }
+            }
+        }
+    }
+)");
+// clang-format on
+
+export std::string writeFile(std::string &path, std::string &content) {
+    std::ofstream file{path};
+    if (!file)
+        return std::strerror(errno);
+    if (file << content)
+        return "File written successfully";
+    else
+        return std::strerror(errno);
+}

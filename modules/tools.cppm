@@ -11,7 +11,7 @@ using json = nlohmann::json;
 export namespace tools {
 auto read_tool = rf_desc;
 auto write_tool = wf_desc;
-auto bash = bash_desc;
+auto bash_tool = bash_desc;
 
 std::string execute(std::string tool_name, json args) {
     if (tool_name == "read_file") {

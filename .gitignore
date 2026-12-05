@@ -1049,3 +1049,5 @@ vcpkg_installed
 .env
 .clangd
 /CMakeUserPresets.json
+.gitignore
+.gitattributes

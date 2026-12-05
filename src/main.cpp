@@ -1,6 +1,8 @@
 // #include <cstdlib>
+#include "lsp_client.hpp"
 #include <cpr/cpr.h>
 #include <nlohmann/json.hpp>
+#include <optional>
 
 import std;
 import tools;
@@ -34,6 +36,13 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
+    auto lsp = LSPClient::from_environment();
+    if (lsp == std::nullopt) {
+        std::cerr << "No enviroment variable CODECRAFTERS_LSP_URL found";
+    } else{
+        std::cerr << "LSP client connected";
+    }
+
     std::string model;
     if (local_mode.empty())
         model = "anthropic/claude-haiku-4.5";
@@ -52,7 +61,7 @@ int main(int argc, char *argv[]) {
             {"model", model},
             {"messages", messages},
             {"tools", json::array({tools::read_tool, tools::write_tool,
-                                   tools::bash_tool})},
+                                   tools::bash_tool, tools::lsp_tool})},
         };
 
         cpr::Response response =

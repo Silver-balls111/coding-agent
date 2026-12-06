@@ -1,6 +1,10 @@
 module;
+#include "../headers/lsp_client.hpp"
+#include <filesystem>
 #include <nlohmann/json.hpp>
 export module lsp_m;
+import read_file_m;
+import std;
 
 using json = nlohmann::json;
 
@@ -20,7 +24,7 @@ export json lsp_desc = json::parse(R"(
                     },
                     "filePath": {
                         "type": "string",
-                        "description": "Absolute path, or a path relative to the agent's current working directory."
+                        "description": "Path relative to the agent's current working directory."
                     },
                     "line": {
                         "type": "integer",
@@ -39,3 +43,59 @@ export json lsp_desc = json::parse(R"(
     }
 )");
 //clang-format on
+
+void notifyOpen(const std::filesystem::path &absolute_p,
+                const std::filesystem::path &relative_p) {
+    std::string content = readFile(relative_p);
+    std::string ext = relative_p.extension().string();
+    // clang-format off
+    json payload = 
+    {
+        {"method", "textDocument/didOpen"},
+        {"params", {
+            {"textDocument", {
+                {"uri", absolute_p.string()},
+                {"languageId", LSPClient::extension_to_language[ext]},
+                {"version", 1},
+                {"text", content}
+            }}
+        }}
+    };
+    // clang-format on
+    LSPClient::call("notify", payload);
+}
+
+// std::string getDefinitionLocation(){}
+export std::string lspQuery(const std::filesystem::path &relative_p,
+                            const std::string &op, int line, int ch) {
+    auto cwd = "file://" + std::filesystem::current_path().string();
+    auto absolute_p = cwd / relative_p;
+    notifyOpen(absolute_p, relative_p);
+    if (op == "goToDefinition") {
+        // clang-format off
+        json payload = 
+        {
+            {"method", "textDocument/definition"},
+            {"params", {
+                {"textDocument",{
+                    {"uri", absolute_p.string()},
+                }},
+                {"position", {
+                    {"line", line - 1},
+                    {"character", ch - 1},
+                }}
+            }}
+        };
+        // clang-format on
+        auto response = LSPClient::call("request", payload);
+        // NOTE: currently its comparasion against file:// but it can break later
+        auto rel_path = std::filesystem::relative(response["uri"], cwd);
+        int start_ln = response["range"]["start"]["line"].get<int>() + 1;
+        int start_ch = response["range"]["start"]["character"].get<int>() + 1;
+        auto a = std::format("Definition in {}:{}:{}", rel_path.string(),
+                             start_ln, start_ch);
+        std::cerr << a << std::endl;
+        return a;
+    }
+    return "LSP function not implemented";
+}

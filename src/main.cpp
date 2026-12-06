@@ -1,5 +1,5 @@
 // #include <cstdlib>
-#include "lsp_client.hpp"
+#include "../headers/lsp_client.hpp"
 #include <cpr/cpr.h>
 #include <nlohmann/json.hpp>
 #include <optional>
@@ -38,9 +38,12 @@ int main(int argc, char *argv[]) {
 
     auto lsp = LSPClient::from_environment();
     if (lsp == std::nullopt) {
-        std::cerr << "No enviroment variable CODECRAFTERS_LSP_URL found";
+        // std::cerr << "No enviroment variable CODECRAFTERS_LSP_URL found";
+        // NOTE: returning here causes error in cc tests, so no rtrn for now
+        tools::lsp_status = false;
     } else{
         std::cerr << "LSP client connected";
+        tools::lsp_status = true;
     }
 
     std::string model;
@@ -89,7 +92,6 @@ int main(int argc, char *argv[]) {
         messages.push_back(message);
 
         if (message.contains("tool_calls")) {
-            json tool_call = message["tool_calls"][0];
             for (json &tool_call : message["tool_calls"]) {
                 auto fun_name =
                     tool_call["function"]["name"].get<std::string>();

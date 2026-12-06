@@ -31,7 +31,8 @@ export json wf_desc = json::parse(R"(
 )");
 // clang-format on
 
-export std::string writeFile(std::string &path, std::string &content) {
+export std::string writeFile(const std::filesystem::path &path,
+                             const std::string &content) {
     std::ofstream file{path};
     if (!file)
         return std::strerror(errno);

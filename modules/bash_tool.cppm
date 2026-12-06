@@ -1,6 +1,6 @@
 module;
 #include <nlohmann/json.hpp>
-#include "../src/pstream.h"
+#include "../headers/pstream.h"
 export module bash_m;
 import std;
 
@@ -33,7 +33,7 @@ struct BashOut {
     int exit_code;
 };
 
-export BashOut runBash(std::string &cmd) {
+export BashOut runBash(const std::string &cmd) {
     const redi::pstreams::pmode mode =
         redi::pstreams::pstdout | redi::pstreams::pstderr;
     redi::ipstream child(cmd, mode);

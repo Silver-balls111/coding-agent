@@ -26,7 +26,7 @@ export json rf_desc = json::parse(R"(
 )");
 // clang-format on
 
-export std::string readFile(std::string &path) {
+export std::string readFile(const std::filesystem::path &path) {
     std::ifstream file{path};
     if (!file)
         return std::strerror(errno);

@@ -34,11 +34,12 @@ std::string execute(std::string tool_name, json args) {
     } else if (tool_name == "lsp") {
         if(!lsp_status)
             return "LSP Client not connected";
-        auto op = args["operation"].get<std::string>();
-        auto path = args["filePath"].get<std::filesystem::path>();
-        auto line = args["line"];
-        auto ch = args["character"];
-        return lspQuery(path, op, line, ch);
+        LSPQuery lsp;
+        lsp.relative_p = args["filePath"].get<std::filesystem::path>();
+        lsp.operation = args["operation"].get<std::string>();
+        lsp.line = args["line"];
+        lsp.character = args["character"];
+        return lsp.query();
     }
     return "Unknown tool call";
 }

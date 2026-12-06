@@ -7,6 +7,7 @@ import read_file_m;
 import std;
 
 using json = nlohmann::json;
+namespace fs = std::filesystem;
 
 //clang-format off
 export json lsp_desc = json::parse(R"(
@@ -20,7 +21,7 @@ export json lsp_desc = json::parse(R"(
                 "properties": {
                     "operation": {
                         "type": "string",
-                        "enum": ["goToDefinition"]
+                        "enum": ["goToDefinition", "findReferences"]
                     },
                     "filePath": {
                         "type": "string",
@@ -44,8 +45,38 @@ export json lsp_desc = json::parse(R"(
 )");
 //clang-format on
 
-void notifyOpen(const std::filesystem::path &absolute_p,
-                const std::filesystem::path &relative_p) {
+export struct LSPQuery {
+    std::string query();
+    void notifyOpen();
+    std::string getDefinitionLocation();
+    std::string getReferences();
+
+    // initialized by models response
+    fs::path relative_p;
+    std::string operation;
+    int line;
+    int character;
+
+    // initialized in query()
+    std::string cwd;
+    fs::path absolute_p;
+};
+
+std::string LSPQuery::query() {
+    cwd = "file://" + fs::current_path().string();
+    absolute_p = cwd / relative_p;
+    notifyOpen();
+
+    if (operation == "goToDefinition") {
+        return getDefinitionLocation();
+    } else if (operation == "findReferences") {
+        return getReferences();
+    }
+
+    return "LSP function not implemented";
+}
+
+void LSPQuery::notifyOpen() {
     std::string content = readFile(relative_p);
     std::string ext = relative_p.extension().string();
     // clang-format off
@@ -65,37 +96,79 @@ void notifyOpen(const std::filesystem::path &absolute_p,
     LSPClient::call("notify", payload);
 }
 
-// std::string getDefinitionLocation(){}
-export std::string lspQuery(const std::filesystem::path &relative_p,
-                            const std::string &op, int line, int ch) {
-    auto cwd = "file://" + std::filesystem::current_path().string();
-    auto absolute_p = cwd / relative_p;
-    notifyOpen(absolute_p, relative_p);
-    if (op == "goToDefinition") {
-        // clang-format off
-        json payload = 
-        {
-            {"method", "textDocument/definition"},
-            {"params", {
-                {"textDocument",{
-                    {"uri", absolute_p.string()},
-                }},
-                {"position", {
-                    {"line", line - 1},
-                    {"character", ch - 1},
-                }}
+std::string LSPQuery::getDefinitionLocation() {
+    // clang-format off
+    json payload = 
+    {
+        {"method", "textDocument/definition"},
+        {"params", {
+            {"textDocument",{
+                {"uri", absolute_p.string()},
+            }},
+            {"position", {
+                {"line", line - 1},
+                {"character", character - 1},
             }}
-        };
-        // clang-format on
-        auto response = LSPClient::call("request", payload);
-        // NOTE: currently its comparasion against file:// but it can break later
-        auto rel_path = std::filesystem::relative(response["uri"], cwd);
-        int start_ln = response["range"]["start"]["line"].get<int>() + 1;
-        int start_ch = response["range"]["start"]["character"].get<int>() + 1;
-        auto a = std::format("Definition in {}:{}:{}", rel_path.string(),
-                             start_ln, start_ch);
-        std::cerr << a << std::endl;
-        return a;
+        }}
+    };
+    // clang-format on
+
+    auto response = LSPClient::call("request", payload);
+    if (response.empty())
+        return "No definition found.";
+
+    // NOTE: currently its comparasion against file:// but it can break later
+    auto rel_path = fs::relative(response["uri"], cwd);
+    int start_ln = response["range"]["start"]["line"].get<int>() + 1;
+    int start_ch = response["range"]["start"]["character"].get<int>() + 1;
+    return std::format("Definition in {}:{}:{}", rel_path.string(), start_ln,
+                       start_ch);
+}
+
+std::string LSPQuery::getReferences() {
+    // clang-format off
+    json payload = 
+    {
+        {"method", "textDocument/references"},
+        {"params", {
+            {"textDocument", {
+                    {"uri", absolute_p.string()} 
+            }},
+            {"position", {
+                {"line", line - 1},
+                {"character", character - 1},
+            }},
+            {"context", {
+                {"includeDeclaration", true} 
+            }}
+        }}
+    };
+    // clang-format on
+
+    auto response = LSPClient::call("request", payload);
+    if (response.empty())
+        return "No references found.";
+
+    int num_ref{0};
+    std::unordered_map<std::string, std::vector<std::string>> files;
+    for (const json &reference : response) {
+        std::string ref_file = fs::relative(reference["uri"], cwd).string();
+        files[ref_file];
+        int start_ln = reference["range"]["start"]["line"].get<int>() + 1;
+        int start_ch = reference["range"]["start"]["character"].get<int>() + 1;
+        std::string ahh = std::format("Line {}:{}", start_ln, start_ch);
+        files[ref_file].push_back(ahh);
+        ++num_ref;
     }
-    return "LSP function not implemented";
+
+    std::string result = std::format("Found {} references across {} files:\n",
+                                     num_ref, files.size());
+    for (const auto &[key, value] : files) {
+        std::string result1 = '\n' + key + ":\n";
+        for (const auto &val : value)
+            result1 += " " + val + '\n';
+        result += result1;
+    }
+
+    return result;
 }

@@ -9,6 +9,9 @@ import std;
 using json = nlohmann::json;
 namespace fs = std::filesystem;
 
+static std::unordered_map<fs::path, std::pair<fs::file_time_type, int>>
+    open_history;
+
 //clang-format off
 export json lsp_desc = json::parse(R"(
     {
@@ -47,7 +50,7 @@ export json lsp_desc = json::parse(R"(
 
 export struct LSPQuery {
     std::string query();
-    void notifyOpen();
+    void syncLSP();
     std::string getDefinitionLocation();
     std::string getReferences();
 
@@ -65,7 +68,7 @@ export struct LSPQuery {
 std::string LSPQuery::query() {
     cwd = "file://" + fs::current_path().string();
     absolute_p = cwd / relative_p;
-    notifyOpen();
+    syncLSP();
 
     if (operation == "goToDefinition") {
         return getDefinitionLocation();
@@ -76,23 +79,51 @@ std::string LSPQuery::query() {
     return "LSP function not implemented";
 }
 
-void LSPQuery::notifyOpen() {
-    std::string content = readFile(relative_p);
-    std::string ext = relative_p.extension().string();
-    // clang-format off
-    json payload = 
-    {
-        {"method", "textDocument/didOpen"},
-        {"params", {
-            {"textDocument", {
-                {"uri", absolute_p.string()},
-                {"languageId", LSPClient::extension_to_language[ext]},
-                {"version", 1},
-                {"text", content}
+void LSPQuery::syncLSP() {
+    auto lwt = fs::last_write_time(relative_p);
+    json payload;
+    if (open_history.contains(absolute_p)) {
+        if (open_history[absolute_p].first != lwt) {
+            // file already opened, but modified send change notif
+            std::string content = readFile(relative_p);
+            open_history[absolute_p].second++;
+            // clang-format off
+            payload = 
+            {
+                {"method", "textDocument/didChange"},
+                {"params", {
+                    {"textDocument", {
+                        {"uri", absolute_p.string()},
+                        {"version", open_history[absolute_p].second}
+                    }},
+                    {"contentChanges", json::array({ json{{"text", content}} })}
+                }}
+            };
+            // clang-format on
+        } else {
+            // file already open but not modified dont send notif
+            return;
+        }
+    } else {
+        // file not opened
+        open_history[absolute_p] = {lwt, 1};
+        std::string content = readFile(relative_p);
+        std::string ext = relative_p.extension().string();
+        // clang-format off
+        payload = 
+        {
+            {"method", "textDocument/didOpen"},
+            {"params", {
+                {"textDocument", {
+                    {"uri", absolute_p.string()},
+                    {"languageId", LSPClient::extension_to_language[ext]},
+                    {"version", 1},
+                    {"text", content}
+                }}
             }}
-        }}
-    };
-    // clang-format on
+        };
+        // clang-format on
+    }
     LSPClient::call("notify", payload);
 }
 

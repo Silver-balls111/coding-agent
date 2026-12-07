@@ -24,7 +24,15 @@ std::string execute(std::string tool_name, json args) {
     } else if (tool_name == "write_file") {
         auto path = args["file_path"].get<std::filesystem::path>();
         auto content = args["content"].get<std::string>();
-        return writeFile(path, content);
+        auto result = writeFile(path, content);
+        if (result) {
+            if (lsp_status) {
+                auto abs = std::filesystem::absolute(path);
+                syncLSP(path, "file://" + abs.string());
+            }
+            return result.value();
+        } else
+            return result.error();
     } else if (tool_name == "bash") {
         auto cmd = args["command"].get<std::string>();
         auto bo = runBash(cmd);
@@ -32,7 +40,7 @@ std::string execute(std::string tool_name, json args) {
                                   bo.stdout, bo.stderr, bo.exit_code);
         return output;
     } else if (tool_name == "lsp") {
-        if(!lsp_status)
+        if (!lsp_status)
             return "LSP Client not connected";
         LSPQuery lsp;
         lsp.relative_p = args["filePath"].get<std::filesystem::path>();
@@ -43,4 +51,6 @@ std::string execute(std::string tool_name, json args) {
     }
     return "Unknown tool call";
 }
+
+std::string getLspDiagnostics() { return getDiagnostics(); }
 } // namespace tools

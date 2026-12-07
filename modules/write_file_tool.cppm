@@ -2,6 +2,7 @@ module;
 #include <nlohmann/json.hpp>
 export module write_file_m;
 import std;
+import lsp_m;
 
 using json = nlohmann::json;
 
@@ -31,13 +32,13 @@ export json wf_desc = json::parse(R"(
 )");
 // clang-format on
 
-export std::string writeFile(const std::filesystem::path &path,
+export std::expected<std::string,std::string> writeFile(const std::filesystem::path &path,
                              const std::string &content) {
     std::ofstream file{path};
     if (!file)
-        return std::strerror(errno);
+        return std::unexpected(std::strerror(errno));
     if (file << content)
         return "File written successfully";
     else
-        return std::strerror(errno);
+        return std::unexpected(std::strerror(errno));
 }

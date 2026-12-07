@@ -9,8 +9,22 @@ import std;
 using json = nlohmann::json;
 namespace fs = std::filesystem;
 
+struct Issue {
+    int line;
+    int character;
+    std::string msg;
+
+    bool operator==(const Issue &i) {
+        if ((line == i.line) && (character == i.character) && (msg == i.msg))
+            return true;
+        return false;
+    }
+};
+
 static std::unordered_map<fs::path, std::pair<fs::file_time_type, int>>
-    open_history;
+    lsp_opened_files;
+static int cursor{};
+static std::unordered_map<fs::path, std::vector<Issue>> tracked_issue;
 
 //clang-format off
 export json lsp_desc = json::parse(R"(
@@ -48,9 +62,10 @@ export json lsp_desc = json::parse(R"(
 )");
 //clang-format on
 
+export void syncLSP(const fs::path &relative_p, const fs::path &absolute_p);
+
 export struct LSPQuery {
     std::string query();
-    void syncLSP();
     std::string getDefinitionLocation();
     std::string getReferences();
 
@@ -67,8 +82,9 @@ export struct LSPQuery {
 
 std::string LSPQuery::query() {
     cwd = "file://" + fs::current_path().string();
+    // NOTE: still not sure whether absolute_p should be file:// appended or not
     absolute_p = cwd / relative_p;
-    syncLSP();
+    syncLSP(relative_p, absolute_p);
 
     if (operation == "goToDefinition") {
         return getDefinitionLocation();
@@ -79,14 +95,14 @@ std::string LSPQuery::query() {
     return "LSP function not implemented";
 }
 
-void LSPQuery::syncLSP() {
+void syncLSP(const fs::path &relative_p, const fs::path &absolute_p) {
     auto lwt = fs::last_write_time(relative_p);
+    std::string content = readFile(relative_p);
     json payload;
-    if (open_history.contains(absolute_p)) {
-        if (open_history[absolute_p].first != lwt) {
+    if (lsp_opened_files.contains(absolute_p)) {
+        if (lsp_opened_files[absolute_p].first != lwt) {
             // file already opened, but modified send change notif
-            std::string content = readFile(relative_p);
-            open_history[absolute_p].second++;
+            lsp_opened_files[absolute_p].second++;
             // clang-format off
             payload = 
             {
@@ -94,7 +110,7 @@ void LSPQuery::syncLSP() {
                 {"params", {
                     {"textDocument", {
                         {"uri", absolute_p.string()},
-                        {"version", open_history[absolute_p].second}
+                        {"version", lsp_opened_files[absolute_p].second}
                     }},
                     {"contentChanges", json::array({ json{{"text", content}} })}
                 }}
@@ -106,8 +122,7 @@ void LSPQuery::syncLSP() {
         }
     } else {
         // file not opened
-        open_history[absolute_p] = {lwt, 1};
-        std::string content = readFile(relative_p);
+        lsp_opened_files[absolute_p] = {lwt, 1};
         std::string ext = relative_p.extension().string();
         // clang-format off
         payload = 
@@ -187,8 +202,8 @@ std::string LSPQuery::getReferences() {
         files[ref_file];
         int start_ln = reference["range"]["start"]["line"].get<int>() + 1;
         int start_ch = reference["range"]["start"]["character"].get<int>() + 1;
-        std::string ahh = std::format("Line {}:{}", start_ln, start_ch);
-        files[ref_file].push_back(ahh);
+        std::string location = std::format("Line {}:{}", start_ln, start_ch);
+        files[ref_file].push_back(location);
         ++num_ref;
     }
 
@@ -202,4 +217,75 @@ std::string LSPQuery::getReferences() {
     }
 
     return result;
+}
+
+export std::string getDiagnostics() {
+    json payload = {{"after", cursor}, {"timeoutMs", 0}};
+    auto response = LSPClient::call("notifications", payload);
+    cursor = response["cursor"];
+    auto cwd = "file://" + fs::current_path().string();
+    std::unordered_map<std::string, std::vector<std::string>> new_issues;
+    for (const auto &notif : response["notifications"]) {
+        if (notif["method"] != "textDocument/publishDiagnostics")
+            continue;
+
+        auto params = notif["params"];
+        if (lsp_opened_files.contains(params["uri"])) {
+            if (params.contains("version")) {
+                if (lsp_opened_files[params["uri"]].second != params["version"])
+                    continue;
+            }
+        }
+
+        if (params["diagnostics"].empty())
+            tracked_issue[params["uri"]].clear();
+
+        std::vector<Issue> temp_issue;
+        for (auto &diag : params["diagnostics"]) {
+            Issue issue;
+            issue.line = diag["range"]["start"]["line"].get<int>() + 1;
+            issue.character =
+                diag["range"]["start"]["character"].get<int>() + 1;
+            issue.msg = diag["message"].get<std::string>();
+
+            // otherwise loop would simply exit for untracked file
+            auto &issue_vector = tracked_issue[params["uri"]];
+            if (issue_vector.empty())
+                issue_vector.push_back(Issue{});
+
+            bool is_new_issue{true};
+            for (const auto &err : tracked_issue[params["uri"]]) {
+                if (err == issue) {
+                    is_new_issue = false;
+                    break;
+                }
+            }
+            if (is_new_issue) {
+                std::string ref_file =
+                    fs::relative(params["uri"], cwd).string();
+                new_issues[ref_file];
+                std::string location = std::format(
+                    "[Line {}:{}] {}", issue.line, issue.character, issue.msg);
+                new_issues[ref_file].push_back(location);
+            }
+            temp_issue.push_back(issue);
+        }
+        tracked_issue[params["uri"]] = temp_issue;
+    }
+
+    if (new_issues.empty()) {
+        return "";
+    }
+
+    std::string diagnostics{"\n<new-diagnostics>The following new diagnostic "
+                            "issues were detected:\n"};
+    for (const auto &[key, value] : new_issues) {
+        std::string result1 = '\n' + key + ":\n";
+        for (const auto &val : value)
+            result1 += " " + val + '\n';
+        diagnostics += result1;
+    }
+    diagnostics += "</new-diagnostics>";
+
+    return diagnostics;
 }

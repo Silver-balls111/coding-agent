@@ -41,7 +41,7 @@ int main(int argc, char *argv[]) {
         // std::cerr << "No enviroment variable CODECRAFTERS_LSP_URL found";
         // NOTE: returning here causes error in cc tests, so no rtrn for now
         tools::lsp_status = false;
-    } else{
+    } else {
         std::cerr << "LSP client connected";
         tools::lsp_status = true;
     }
@@ -105,6 +105,10 @@ int main(int argc, char *argv[]) {
                 };
                 tool_response["content"] = tools::execute(fun_name, fun_arg);
                 messages.push_back(tool_response);
+            }
+            if(tools::lsp_status){
+                auto diagnostic = tools::getLspDiagnostics();
+                messages.back()["content"].get_ref<std::string&>() += diagnostic;
             }
         } else {
             std::println("{}", message["content"].get<std::string>());

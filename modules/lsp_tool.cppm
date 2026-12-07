@@ -248,10 +248,7 @@ export std::string getDiagnostics() {
                 diag["range"]["start"]["character"].get<int>() + 1;
             issue.msg = diag["message"].get<std::string>();
 
-            // otherwise loop would simply exit for untracked file
             auto &issue_vector = tracked_issue[params["uri"]];
-            if (issue_vector.empty())
-                issue_vector.push_back(Issue{});
 
             bool is_new_issue{true};
             for (const auto &err : tracked_issue[params["uri"]]) {

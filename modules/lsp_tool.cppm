@@ -22,9 +22,9 @@ struct Issue {
 };
 
 static std::unordered_map<fs::path, std::pair<fs::file_time_type, int>>
-    lsp_opened_files;
-static int cursor{};
-static std::unordered_map<fs::path, std::vector<Issue>> tracked_issue;
+    g_lsp_opened_files;
+static int g_cursor{};
+static std::unordered_map<fs::path, std::vector<Issue>> g_tracked_issue;
 
 //clang-format off
 export json lsp_desc = json::parse(R"(
@@ -99,10 +99,10 @@ void syncLSP(const fs::path &relative_p, const fs::path &absolute_p) {
     auto lwt = fs::last_write_time(relative_p);
     std::string content = readFile(relative_p);
     json payload;
-    if (lsp_opened_files.contains(absolute_p)) {
-        if (lsp_opened_files[absolute_p].first != lwt) {
+    if (g_lsp_opened_files.contains(absolute_p)) {
+        if (g_lsp_opened_files[absolute_p].first != lwt) {
             // file already opened, but modified send change notif
-            lsp_opened_files[absolute_p].second++;
+            g_lsp_opened_files[absolute_p].second++;
             // clang-format off
             payload = 
             {
@@ -110,7 +110,7 @@ void syncLSP(const fs::path &relative_p, const fs::path &absolute_p) {
                 {"params", {
                     {"textDocument", {
                         {"uri", absolute_p.string()},
-                        {"version", lsp_opened_files[absolute_p].second}
+                        {"version", g_lsp_opened_files[absolute_p].second}
                     }},
                     {"contentChanges", json::array({ json{{"text", content}} })}
                 }}
@@ -122,7 +122,7 @@ void syncLSP(const fs::path &relative_p, const fs::path &absolute_p) {
         }
     } else {
         // file not opened
-        lsp_opened_files[absolute_p] = {lwt, 1};
+        g_lsp_opened_files[absolute_p] = {lwt, 1};
         std::string ext = relative_p.extension().string();
         // clang-format off
         payload = 
@@ -220,9 +220,9 @@ std::string LSPQuery::getReferences() {
 }
 
 export std::string getDiagnostics() {
-    json payload = {{"after", cursor}, {"timeoutMs", 0}};
+    json payload = {{"after", g_cursor}, {"timeoutMs", 0}};
     auto response = LSPClient::call("notifications", payload);
-    cursor = response["cursor"];
+    g_cursor = response["cursor"];
     auto cwd = "file://" + fs::current_path().string();
     std::unordered_map<std::string, std::vector<std::string>> new_issues;
     for (const auto &notif : response["notifications"]) {
@@ -230,15 +230,15 @@ export std::string getDiagnostics() {
             continue;
 
         auto params = notif["params"];
-        if (lsp_opened_files.contains(params["uri"])) {
+        if (g_lsp_opened_files.contains(params["uri"])) {
             if (params.contains("version")) {
-                if (lsp_opened_files[params["uri"]].second != params["version"])
+                if (g_lsp_opened_files[params["uri"]].second != params["version"])
                     continue;
             }
         }
 
         if (params["diagnostics"].empty())
-            tracked_issue[params["uri"]].clear();
+            g_tracked_issue[params["uri"]].clear();
 
         std::vector<Issue> temp_issue;
         for (auto &diag : params["diagnostics"]) {
@@ -248,10 +248,10 @@ export std::string getDiagnostics() {
                 diag["range"]["start"]["character"].get<int>() + 1;
             issue.msg = diag["message"].get<std::string>();
 
-            auto &issue_vector = tracked_issue[params["uri"]];
+            auto &issue_vector = g_tracked_issue[params["uri"]];
 
             bool is_new_issue{true};
-            for (const auto &err : tracked_issue[params["uri"]]) {
+            for (const auto &err : g_tracked_issue[params["uri"]]) {
                 if (err == issue) {
                     is_new_issue = false;
                     break;
@@ -267,7 +267,7 @@ export std::string getDiagnostics() {
             }
             temp_issue.push_back(issue);
         }
-        tracked_issue[params["uri"]] = temp_issue;
+        g_tracked_issue[params["uri"]] = temp_issue;
     }
 
     if (new_issues.empty()) {

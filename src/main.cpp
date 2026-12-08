@@ -6,6 +6,7 @@
 
 import std;
 import tools;
+import skill_parser_m;
 
 using json = nlohmann::json;
 
@@ -40,10 +41,10 @@ int main(int argc, char *argv[]) {
     if (lsp == std::nullopt) {
         // std::cerr << "No enviroment variable CODECRAFTERS_LSP_URL found";
         // NOTE: returning here causes error in cc tests, so no rtrn for now
-        tools::lsp_status = false;
+        tools::g_lsp_status = false;
     } else {
         std::cerr << "LSP client connected";
-        tools::lsp_status = true;
+        tools::g_lsp_status = true;
     }
 
     std::string model;
@@ -52,7 +53,17 @@ int main(int argc, char *argv[]) {
     else
         model = "recursive/flint-v1.0:free";
 
+    auto skills = findSkills();
+    std::string system_prompt {"You have access to the following skills:\n"};
+    for(const auto& [skill, desc]: skills){
+        system_prompt += std::format("\n- {}: {}", skill, desc);
+    }
+
     json messages = json::array({
+        {
+            {"role", "system"},
+            {"content", system_prompt}
+        },
         {
             {"role", "user"},
             {"content", prompt},
@@ -106,7 +117,7 @@ int main(int argc, char *argv[]) {
                 tool_response["content"] = tools::execute(fun_name, fun_arg);
                 messages.push_back(tool_response);
             }
-            if(tools::lsp_status){
+            if(tools::g_lsp_status){
                 auto diagnostic = tools::getLspDiagnostics();
                 messages.back()["content"].get_ref<std::string&>() += diagnostic;
             }

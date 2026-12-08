@@ -14,7 +14,7 @@ const auto read_tool = rf_desc;
 const auto write_tool = wf_desc;
 const auto bash_tool = bash_desc;
 const auto lsp_tool = lsp_desc;
-bool lsp_status;
+bool g_lsp_status;
 
 std::string execute(std::string tool_name, json args) {
     if (tool_name == "read_file") {
@@ -26,7 +26,7 @@ std::string execute(std::string tool_name, json args) {
         auto content = args["content"].get<std::string>();
         auto result = writeFile(path, content);
         if (result) {
-            if (lsp_status) {
+            if (g_lsp_status) {
                 auto abs = std::filesystem::absolute(path);
                 syncLSP(path, "file://" + abs.string());
             }
@@ -40,7 +40,7 @@ std::string execute(std::string tool_name, json args) {
                                   bo.stdout, bo.stderr, bo.exit_code);
         return output;
     } else if (tool_name == "lsp") {
-        if (!lsp_status)
+        if (!g_lsp_status)
             return "LSP Client not connected";
         LSPQuery lsp;
         lsp.relative_p = args["filePath"].get<std::filesystem::path>();

@@ -9,6 +9,7 @@ set(CMAKE_CXX_MODULE_STD 1)
 
 find_package(cpr CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
+find_package(yaml-cpp CONFIG REQUIRED)
 
 file(GLOB_RECURSE SOURCE_FILES CONFIGURE_DEPENDS
     ${PROJECT_SOURCE_DIR}/src/*.cpp
@@ -29,5 +30,5 @@ target_sources(coding-agent
 
 target_link_libraries(
     coding-agent
-    PRIVATE cpr::cpr nlohmann_json::nlohmann_json
+    PRIVATE cpr::cpr nlohmann_json::nlohmann_json yaml-cpp::yaml-cpp
 )

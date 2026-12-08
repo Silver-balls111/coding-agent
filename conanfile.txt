@@ -1,6 +1,7 @@
 [requires]
 cpr/[>=1.14.2]
 nlohmann_json/[>=3.12.0]
+yaml-cpp/0.9.0
 
 [generators]
 CMakeDeps

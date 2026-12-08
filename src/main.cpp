@@ -37,6 +37,12 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
+    std::string model;
+    if (local_mode.empty())
+        model = "anthropic/claude-haiku-4.5";
+    else
+        model = "recursive/flint-v1.0:free";
+
     auto lsp = LSPClient::from_environment();
     if (lsp == std::nullopt) {
         // std::cerr << "No enviroment variable CODECRAFTERS_LSP_URL found";
@@ -47,16 +53,19 @@ int main(int argc, char *argv[]) {
         tools::g_lsp_status = true;
     }
 
-    std::string model;
-    if (local_mode.empty())
-        model = "anthropic/claude-haiku-4.5";
-    else
-        model = "recursive/flint-v1.0:free";
-
     auto skills = findSkills();
     std::string system_prompt {"You have access to the following skills:\n"};
     for(const auto& [skill, desc]: skills){
         system_prompt += std::format("\n- {}: {}", skill, desc);
+    }
+
+    if(prompt.starts_with('/')){
+        std::string skill_name = prompt.substr(1);
+        if(skills.contains(skill_name)){
+            auto skill_content = getSkill(skill_name);
+            // NOTE: throw for empty skill file?
+            prompt = skill_content;
+        }
     }
 
     json messages = json::array({

@@ -53,26 +53,16 @@ int main(int argc, char *argv[]) {
         tools::g_lsp_status = true;
     }
 
-    auto skills = findSkills();
-    std::string system_prompt {"You have access to the following skills:\n"};
-    for(const auto& [skill, desc]: skills){
+    findSkills();
+    std::string system_prompt{"You have access to the following skills:\n"};
+    for (const auto &[skill, desc] : g_skills) {
         system_prompt += std::format("\n- {}: {}", skill, desc);
     }
-
-    if(prompt.starts_with('/')){
-        std::string skill_name = prompt.substr(1);
-        if(skills.contains(skill_name)){
-            auto skill_content = getSkill(skill_name);
-            // NOTE: throw for empty skill file?
-            prompt = skill_content;
-        }
-    }
+    skillBody(prompt);
+    std::cerr<<prompt<<std::endl;
 
     json messages = json::array({
-        {
-            {"role", "system"},
-            {"content", system_prompt}
-        },
+        {{"role", "system"}, {"content", system_prompt}},
         {
             {"role", "user"},
             {"content", prompt},
@@ -126,9 +116,10 @@ int main(int argc, char *argv[]) {
                 tool_response["content"] = tools::execute(fun_name, fun_arg);
                 messages.push_back(tool_response);
             }
-            if(tools::g_lsp_status){
+            if (tools::g_lsp_status) {
                 auto diagnostic = tools::getLspDiagnostics();
-                messages.back()["content"].get_ref<std::string&>() += diagnostic;
+                messages.back()["content"].get_ref<std::string &>() +=
+                    diagnostic;
             }
         } else {
             std::println("{}", message["content"].get<std::string>());

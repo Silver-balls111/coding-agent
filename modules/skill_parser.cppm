@@ -7,15 +7,19 @@ import std;
 
 namespace fs = std::filesystem;
 
+export std::unordered_map<std::string, std::string> g_skills;
 static std::unordered_map<std::string, std::pair<fs::path, std::streampos>>
     g_file_path_pos;
 
-export auto findSkills() -> std::unordered_map<std::string, std::string> {
+std::string safeAt(const std::vector<std::string>& v, std::size_t n){
+    return n < v.size() ? v[n] : "";
+}
+
+export void findSkills() {
     fs::path skill_dir{".claude/skills"};
-    std::unordered_map<std::string, std::string> skills;
     // NOTE: simply return the empty map or std::expected?
     if (!fs::exists(skill_dir))
-        return skills;
+        return;
     for (const auto &entry : fs::directory_iterator(skill_dir)) {
         if (!entry.is_directory())
             continue;
@@ -53,21 +57,64 @@ export auto findSkills() -> std::unordered_map<std::string, std::string> {
             continue;
         }
         auto skill_description = node["description"].as<std::string>();
-        skills[skill_name] = skill_description;
+        g_skills[skill_name] = skill_description;
 
         std::streampos pos = skill_file.tellg();
         // control won't reach here if file was in badstate, so no need to check
         // for pos == -1
         g_file_path_pos[skill_name] = std::make_pair(skill_file_p, pos);
     }
-    return skills;
+    return;
 }
 
-export std::string getSkill(std::string &skill_name) {
+std::string getSkill(std::string &skill_name) {
     auto path_position = g_file_path_pos[skill_name];
     std::ifstream skill_file{path_position.first};
     skill_file.seekg(path_position.second);
     std::ostringstream ss;
     ss << skill_file.rdbuf();
     return std::move(ss.str());
+}
+
+export void skillBody(std::string &prompt) {
+    if (!prompt.starts_with('/'))
+        return;
+
+    std::istringstream prompt_stream{prompt.substr(1)};
+    std::string skill_name;
+    prompt_stream >> skill_name;
+    if (!g_skills.contains(skill_name))
+        return;
+
+    std::vector<std::string> arguments;
+    std::string arg;
+    while (prompt_stream >> arg) {
+        arguments.push_back(arg);
+    }
+    std::string complete_args;
+    for (const auto &arg : arguments)
+        complete_args += arg + ' ';
+
+    std::string content = getSkill(skill_name);
+
+    std::regex idx_re(R"(\$(\d+)|\$ARGUMENTS\[(\d+)\])");
+    auto begin = std::sregex_iterator(content.begin(), content.end(), idx_re);
+    auto end = std::sregex_iterator();
+
+    std::string content_copy;
+    size_t last_pos = 0;
+    for (auto it = begin; it != end; ++it) {
+        std::smatch match = *it;
+        content_copy.append(content, last_pos, match.position() - last_pos);
+        int idx = match[1].matched ? std::stoi(match[1].str())
+                                   : std::stoi(match[2].str());
+        content_copy += safeAt(arguments, idx);
+        last_pos = match.position() + match.length();
+    }
+    content_copy.append(content, last_pos, content.size() - last_pos);
+
+    std::regex re(R"(\$ARGUMENTS)");
+    content_copy = std::regex_replace(content_copy, re, complete_args);
+
+    prompt = content_copy;
 }

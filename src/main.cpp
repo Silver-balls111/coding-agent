@@ -67,7 +67,6 @@ int main(int argc, char *argv[]) {
         messages.push_back(
             json::object({{"role", "user"}, {"content", prompt}}));
     else {
-        // NOTE: if failed remove &
         for(const std::string& content: skill_content){
             messages.push_back(
             json::object({{"role", "user"}, {"content", content}}));

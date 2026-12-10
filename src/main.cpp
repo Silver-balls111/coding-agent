@@ -60,16 +60,21 @@ int main(int argc, char *argv[]) {
     }
 
     json messages = json::array({});
-    if(!g_skills.empty())
-        messages.push_back(json::object({{"role", "system"}, {"content", system_prompt}}));
-    std::vector<std::string> skill_content {getSkills(prompt)};
+    if (!g_skills.empty())
+        messages.push_back(
+            json::object({{"role", "system"}, {"content", system_prompt}}));
+    auto skill_content{getSkills(prompt)};
     if (skill_content.empty())
         messages.push_back(
             json::object({{"role", "user"}, {"content", prompt}}));
     else {
-        for(const std::string& content: skill_content){
+        for (const auto &[name, body] : skill_content) {
+            std::string boiler = std::format(
+                "Skill: {0} (located at .claude/skills/{0})\nPaths in the "
+                "instructions below are relative to that folder.\n",
+                name);
             messages.push_back(
-            json::object({{"role", "user"}, {"content", content}}));
+                json::object({{"role", "user"}, {"content", body}}));
         }
     }
 
@@ -99,8 +104,8 @@ int main(int argc, char *argv[]) {
             return 1;
         }
 
-        // std::cerr << "Logs from your program will appear here!" << std::endl;
-        // std::cerr << request_body.dump(2);
+        // std::cerr << "Logs from your program will appear here!" <<
+        // std::endl; std::cerr << request_body.dump(2);
 
         auto message = result["choices"][0]["message"];
         messages.push_back(message);

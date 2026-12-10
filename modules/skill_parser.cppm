@@ -99,7 +99,8 @@ std::string substituteArgs(const std::string &skill_name,
     return std::move(content_copy);
 }
 
-export std::vector<std::string> getSkills(const std::string &prompt) {
+export std::map<std::string, std::string> getSkills(const std::string &prompt) {
+    std::map<std::string, std::string> name_body;
     std::vector<std::string> names;
     std::vector<std::string> body;
     std::istringstream prompt_stream{prompt};
@@ -119,10 +120,10 @@ export std::vector<std::string> getSkills(const std::string &prompt) {
             prompt_stream.seekg(pos);
             break;
         }
-        names.push_back(name);
+        name_body[name];
     }
-    if (names.empty())
-        return body;
+    if (name_body.empty())
+        return name_body;
 
     std::vector<std::string> arguments;
     std::string arg;
@@ -133,8 +134,8 @@ export std::vector<std::string> getSkills(const std::string &prompt) {
     for (const auto &arg : arguments)
         complete_args += arg + ' ';
 
-    for(const auto& skill: names)
-        body.push_back(substituteArgs(skill, arguments, complete_args));
+    for(const auto& skill: name_body | std::views::keys)
+        name_body[skill] = substituteArgs(skill, arguments, complete_args);
 
-    return std::move(body);
+    return std::move(name_body);
 }

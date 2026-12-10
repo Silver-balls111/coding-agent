@@ -83,7 +83,8 @@ int main(int argc, char *argv[]) {
             {"model", model},
             {"messages", messages},
             {"tools", json::array({tools::read_tool, tools::write_tool,
-                                   tools::bash_tool, tools::lsp_tool})},
+                                   tools::bash_tool, tools::lsp_tool,
+                                   tools::skill_tool})}
         };
 
         cpr::Response response =

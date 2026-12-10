@@ -13,13 +13,13 @@ export json rf_desc = json::parse(R"(
             "description": "Read and return the contents of a file",
             "parameters": {
                 "type": "object",
-                "required": ["file_path"],
                 "properties": {
                     "file_path": {
                         "type": "string",
                         "description": "The path of the file to read"
                     }
-                }
+                },
+                "required": ["file_path"]
             }
         }
     }

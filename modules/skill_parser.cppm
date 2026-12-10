@@ -67,7 +67,7 @@ export void findSkills() {
     return;
 }
 
-std::string substituteArgs(const std::string &skill_name,
+export std::string substituteArgs(const std::string &skill_name,
                      const std::vector<std::string> &arguments,
                      const std::string &complete_args) {
     auto path_position = g_file_path_pos[skill_name];

@@ -15,7 +15,6 @@ export json wf_desc = json::parse(R"(
             "description": "Write content to a file",
             "parameters": {
                 "type": "object",
-                "required": ["file_path", "content"],
                 "properties": {
                     "file_path": {
                         "type": "string",
@@ -25,7 +24,8 @@ export json wf_desc = json::parse(R"(
                         "type": "string",
                         "description": "The content to write to the file"
                     }
-                }
+                },
+                "required": ["file_path", "content"]
             }
         }
     }

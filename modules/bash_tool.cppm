@@ -14,13 +14,13 @@ export json bash_desc = json::parse(R"(
             "description": "Execute a shell command",
             "parameters": {
                 "type": "object",
-                "required": ["command"],
                 "properties": {
                     "command": {
                         "type": "string",
                         "description": "The command to execute"
                     }
-                }
+                },
+                "required": ["command"]
             }
         }
     }

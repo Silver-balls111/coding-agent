@@ -73,9 +73,9 @@ std::string substituteArgs(const std::string &skill_name,
     auto path_position = g_file_path_pos[skill_name];
     std::ifstream skill_file{path_position.first};
     skill_file.seekg(path_position.second);
-    std::ostringstream ss;
+    std::stringstream ss;
     ss << skill_file.rdbuf();
-    std::string content = std::move(ss.str());
+    std::string content {ss.str()};
 
     std::regex idx_re(R"(\$(\d+)|\$ARGUMENTS\[(\d+)\])");
     auto begin = std::sregex_iterator(content.begin(), content.end(), idx_re);
@@ -108,11 +108,18 @@ export std::vector<std::string> getSkills(const std::string &prompt) {
         std::streampos pos{prompt_stream.tellg()};
         std::string token;
         prompt_stream >> token;
-        if (!token.starts_with('/') || !g_skills.contains(token.substr(1))) {
+        // if invoked without args a single skill
+        if(!prompt_stream){
+            prompt_stream.clear();
             prompt_stream.seekg(pos);
             break;
         }
-        names.push_back(token);
+        std::string name = token.substr(1);
+        if (!token.starts_with('/') || !g_skills.contains(name)){
+            prompt_stream.seekg(pos);
+            break;
+        }
+        names.push_back(name);
     }
     if (names.empty())
         return body;
@@ -131,48 +138,3 @@ export std::vector<std::string> getSkills(const std::string &prompt) {
 
     return std::move(body);
 }
-
-/*
-export void skillBody(std::string &prompt) {
-    std::istringstream prompt_stream{prompt};
-    if (!prompt.starts_with('/'))
-        return;
-
-    std::string skill_name;
-    prompt_stream >> skill_name;
-    if (!g_skills.contains(skill_name))
-        return;
-
-    std::vector<std::string> arguments;
-    std::string arg;
-    while (prompt_stream >> arg) {
-        arguments.push_back(arg);
-    }
-    std::string complete_args;
-    for (const auto &arg : arguments)
-        complete_args += arg + ' ';
-
-    std::string content = substituteArgs(skill_name);
-
-    std::regex idx_re(R"(\$(\d+)|\$ARGUMENTS\[(\d+)\])");
-    auto begin = std::sregex_iterator(content.begin(), content.end(), idx_re);
-    auto end = std::sregex_iterator();
-
-    std::string content_copy;
-    size_t last_pos = 0;
-    for (auto it = begin; it != end; ++it) {
-        std::smatch match = *it;
-        content_copy.append(content, last_pos, match.position() - last_pos);
-        int idx = match[1].matched ? std::stoi(match[1].str())
-                                   : std::stoi(match[2].str());
-        content_copy += safeAt(arguments, idx);
-        last_pos = match.position() + match.length();
-    }
-    content_copy.append(content, last_pos, content.size() - last_pos);
-
-    std::regex re(R"(\$ARGUMENTS)");
-    content_copy = std::regex_replace(content_copy, re, complete_args);
-
-    prompt = content_copy;
-}
-*/

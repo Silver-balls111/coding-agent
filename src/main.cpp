@@ -62,15 +62,16 @@ int main(int argc, char *argv[]) {
     json messages = json::array({});
     if(!g_skills.empty())
         messages.push_back(json::object({{"role", "system"}, {"content", system_prompt}}));
-    std::vector<std::string> skill_content = getSkills(prompt);
+    std::vector<std::string> skill_content {getSkills(prompt)};
     if (skill_content.empty())
         messages.push_back(
-            json::object({{"roles", "user"}, {"content", prompt}}));
+            json::object({{"role", "user"}, {"content", prompt}}));
     else {
         // NOTE: if failed remove &
-        for(const auto& content: skill_content)
+        for(const std::string& content: skill_content){
             messages.push_back(
-            json::object({{"roles", "user"}, {"content", content}}));
+            json::object({{"role", "user"}, {"content", content}}));
+        }
     }
 
     while (1) {

@@ -7,9 +7,14 @@ import std;
 
 namespace fs = std::filesystem;
 
-export std::unordered_map<std::string, std::string> g_skills;
-static std::unordered_map<std::string, std::pair<fs::path, std::streampos>>
-    g_file_path_pos;
+struct Meta {
+    std::string desc;
+    std::string context;
+    fs::path path;
+    std::streampos pos;
+};
+
+export std::unordered_map<std::string, Meta> g_skills;
 
 std::string safeAt(const std::vector<std::string> &v, std::size_t n) {
     return n < v.size() ? v[n] : "";
@@ -48,7 +53,8 @@ export void findSkills() {
         auto node = YAML::Load(content);
         if (!(node["name"] && node["description"]))
             continue;
-        auto skill_name = node["name"].as<std::string>();
+
+        std::string skill_name = node["name"].as<std::string>();
         auto dir_name = entry.path().stem().string();
         if (skill_name != dir_name) {
             // NOTE: later log it
@@ -56,26 +62,30 @@ export void findSkills() {
                       << " dosen't match directory name: " << dir_name << '\n';
             continue;
         }
-        auto skill_description = node["description"].as<std::string>();
-        g_skills[skill_name] = skill_description;
 
-        std::streampos pos = skill_file.tellg();
+        Meta info;
+        info.desc = node["description"].as<std::string>();
+        if (node["context"])
+            info.context = node["context"].as<std::string>();
+
         // control won't reach here if file was in badstate, so no need to check
         // for pos == -1
-        g_file_path_pos[skill_name] = std::make_pair(skill_file_p, pos);
+        info.pos = skill_file.tellg();
+        info.path = skill_file_p;
+        g_skills[skill_name] = info;
     }
     return;
 }
 
 export std::string substituteArgs(const std::string &skill_name,
-                     const std::vector<std::string> &arguments,
-                     const std::string &complete_args) {
-    auto path_position = g_file_path_pos[skill_name];
-    std::ifstream skill_file{path_position.first};
-    skill_file.seekg(path_position.second);
+                                  const std::vector<std::string> &arguments,
+                                  const std::string &complete_args) {
+    Meta skill = g_skills[skill_name];
+    std::ifstream skill_file{skill.path};
+    skill_file.seekg(skill.pos);
     std::stringstream ss;
     ss << skill_file.rdbuf();
-    std::string content {ss.str()};
+    std::string content{ss.str()};
 
     std::regex idx_re(R"(\$(\d+)|\$ARGUMENTS\[(\d+)\])");
     auto begin = std::sregex_iterator(content.begin(), content.end(), idx_re);
@@ -110,13 +120,13 @@ export std::map<std::string, std::string> getSkills(const std::string &prompt) {
         std::string token;
         prompt_stream >> token;
         // if invoked without args a single skill
-        if(!prompt_stream){
+        if (!prompt_stream) {
             prompt_stream.clear();
             prompt_stream.seekg(pos);
             break;
         }
         std::string name = token.substr(1);
-        if (!token.starts_with('/') || !g_skills.contains(name)){
+        if (!token.starts_with('/') || !g_skills.contains(name)) {
             prompt_stream.seekg(pos);
             break;
         }
@@ -134,7 +144,7 @@ export std::map<std::string, std::string> getSkills(const std::string &prompt) {
     for (const auto &arg : arguments)
         complete_args += arg + ' ';
 
-    for(const auto& skill: name_body | std::views::keys)
+    for (const auto &skill : name_body | std::views::keys)
         name_body[skill] = substituteArgs(skill, arguments, complete_args);
 
     return std::move(name_body);

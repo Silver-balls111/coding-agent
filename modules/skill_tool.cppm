@@ -31,8 +31,14 @@ export json st_desc = json::parse(R"(
 )");
 // clang-format on
 
-export std::string loadSkill(const std::string &name,
-                             const std::vector<std::string> &args,
-                             const std::string &combined_args) {
-    return std::move(substituteArgs(name, args, combined_args));
+export std::string skillTool(const json &arguments) {
+    std::vector<std::string> seprate_args;
+    if (arguments.contains("args") && !arguments["args"].is_null())
+        seprate_args = arguments["arguments"].get<std::vector<std::string>>();
+    std::string combined_arg;
+    for (const auto &arg : arguments)
+        combined_arg += arg;
+
+    std::string skill_name = arguments["name"];
+    return std::move(substituteArgs(skill_name, seprate_args, combined_arg));
 }

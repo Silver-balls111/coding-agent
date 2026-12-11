@@ -18,7 +18,7 @@ const auto lsp_tool = lsp_desc;
 const auto skill_tool = st_desc;
 bool g_lsp_status;
 
-std::string execute(std::string tool_name, json args) {
+std::string execute(const std::string& tool_name, const json& args) {
     if (tool_name == "read_file") {
         auto path = args["file_path"].get<std::filesystem::path>();
         std::string file_content = std::format("{:?}", readFile(path));
@@ -51,13 +51,7 @@ std::string execute(std::string tool_name, json args) {
         lsp.character = args["character"];
         return lsp.query();
     } else if (tool_name == "skill") {
-        std::vector<std::string> seprate_args;
-        if(args.contains("args") && !args["args"].is_null())
-            seprate_args = args["args"].get<std::vector<std::string>>();
-        std::string combined_args;
-        for (const auto &arg : args)
-            combined_args += arg;
-        return loadSkill(args["name"], seprate_args, combined_args);
+        return skillTool(args);
     }
     return "Unknown tool call";
 }

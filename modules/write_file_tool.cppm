@@ -1,4 +1,5 @@
 module;
+#include "../headers/lsp_client.hpp"
 #include <nlohmann/json.hpp>
 export module write_file_m;
 import std;
@@ -32,13 +33,19 @@ export json wf_desc = json::parse(R"(
 )");
 // clang-format on
 
-export std::expected<std::string,std::string> writeFile(const std::filesystem::path &path,
-                             const std::string &content) {
+export std::string writeFile(const json &arguments) {
+    auto path = arguments["file_path"].get<std::filesystem::path>();
+    auto content = arguments["content"].get<std::string>();
+
     std::ofstream file{path};
     if (!file)
-        return std::unexpected(std::strerror(errno));
-    if (file << content)
+        return std::strerror(errno);
+    if (file << content) {
+        if (LSPClient::getStatus()) {
+            auto abs = std::filesystem::absolute(path);
+            syncLSP(path, "file://" + abs.string());
+        }
         return "File written successfully";
-    else
-        return std::unexpected(std::strerror(errno));
+    } else
+        return std::strerror(errno);
 }

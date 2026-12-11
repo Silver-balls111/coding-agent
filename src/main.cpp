@@ -1,11 +1,6 @@
 // #include <cstdlib>
 #include "../headers/lsp_client.hpp"
-#include <cpr/cpr.h>
-#include <nlohmann/json.hpp>
-#include <optional>
-
 import std;
-import tools;
 import agent_loop_m;
 
 using json = nlohmann::json;
@@ -27,17 +22,13 @@ int main(int argc, char *argv[]) {
         return 1;
 
     auto lsp = LSPClient::from_environment();
-    if (lsp == std::nullopt) {
-        // std::cerr << "No enviroment variable CODECRAFTERS_LSP_URL found";
-        // NOTE: returning here causes error in cc tests, so no rtrn for now
-        tools::g_lsp_status = false;
-    } else {
+    if (lsp != std::nullopt) {
         std::cerr << "LSP client connected";
-        tools::g_lsp_status = true;
+    } else {
+        // NOTE: returning here causes error in cc tests, so no rtrn for now
     }
 
     std::println("{}", agentLoop(prompt, true));
-
 
     return 0;
 }

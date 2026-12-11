@@ -64,7 +64,7 @@ export json lsp_desc = json::parse(R"(
 
 export void syncLSP(const fs::path &relative_p, const fs::path &absolute_p);
 
-export struct LSPQuery {
+struct LSPQuery {
     std::string query();
     std::string getDefinitionLocation();
     std::string getReferences();
@@ -285,4 +285,15 @@ export std::string getDiagnostics() {
     diagnostics += "</new-diagnostics>";
 
     return diagnostics;
+}
+
+export std::string LSPTool(const json& arguments){
+        if (!LSPClient::getStatus())
+            return "LSP Client not connected";
+        LSPQuery lsp;
+        lsp.relative_p = arguments["filePath"].get<std::filesystem::path>();
+        lsp.operation = arguments["operation"].get<std::string>();
+        lsp.line = arguments["line"];
+        lsp.character = arguments["character"];
+        return lsp.query();
 }

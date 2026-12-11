@@ -33,7 +33,8 @@ struct BashOut {
     int exit_code;
 };
 
-export BashOut runBash(const std::string &cmd) {
+export std::string BashTool(const json& arguments) {
+    auto cmd = arguments["command"].get<std::string>();
     const redi::pstreams::pmode mode =
         redi::pstreams::pstdout | redi::pstreams::pstderr;
     redi::ipstream child(cmd, mode);
@@ -64,5 +65,6 @@ export BashOut runBash(const std::string &cmd) {
     };
     child.close();
     bo.exit_code = child.rdbuf()->status();
-    return bo;
+
+    return std::format("stdout: {}\nstderr: {}\nexit_code:{}", bo.stdout, bo.stderr, bo.exit_code);
 }

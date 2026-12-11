@@ -12,13 +12,17 @@
 
 class LSPClient {
     static inline std::string url;
+    static inline bool status;
 
   public:
     static inline nlohmann::json extension_to_language;
 
     static std::optional<LSPClient> from_environment() {
-        if (!std::getenv("CODECRAFTERS_LSP_URL"))
+        if (!std::getenv("CODECRAFTERS_LSP_URL")){
+            status = false;
             return std::nullopt;
+        }
+        status = true;
         return LSPClient{};
     }
 
@@ -40,4 +44,6 @@ class LSPClient {
             throw std::runtime_error(response.text);
         return nlohmann::json::parse(response.text);
     }
+
+    static bool getStatus(){return status;}
 };

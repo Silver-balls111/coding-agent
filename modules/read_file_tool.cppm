@@ -26,11 +26,12 @@ export json rf_desc = json::parse(R"(
 )");
 // clang-format on
 
-export std::string readFile(const std::filesystem::path &path) {
+export std::string readFile(const json& argument) {
+    auto path = argument["file_path"].get<std::filesystem::path>();
     std::ifstream file{path};
     if (!file)
         return std::strerror(errno);
     std::ostringstream ss;
     ss << file.rdbuf();
-    return ss.str();
+    return std::format("{:?}", ss.str());
 }

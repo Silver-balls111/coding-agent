@@ -293,7 +293,7 @@ export std::string LSPTool(const json& arguments){
         LSPQuery lsp;
         lsp.relative_p = arguments["filePath"].get<std::filesystem::path>();
         lsp.operation = arguments["operation"].get<std::string>();
-        lsp.line = arguments["line"];
-        lsp.character = arguments["character"];
+        lsp.line = arguments["line"].get<int>();
+        lsp.character = arguments["character"].get<int>();
         return lsp.query();
 }

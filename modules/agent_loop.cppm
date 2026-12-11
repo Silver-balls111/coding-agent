@@ -1,4 +1,5 @@
 module;
+#include "../headers/lsp_client.hpp"
 #include <cpr/cpr.h>
 #include <nlohmann/json.hpp>
 export module agent_loop_m;
@@ -119,7 +120,7 @@ export std::string agentLoop(const std::string &prompt, bool find_skills) {
                         tools::execute(fun_name, fun_arg);
                 messages.push_back(tool_response);
             }
-            if (tools::g_lsp_status) {
+            if (LSPClient::getStatus()) {
                 auto diagnostic = tools::getLspDiagnostics();
                 messages.back()["content"].get_ref<std::string &>() +=
                     diagnostic;

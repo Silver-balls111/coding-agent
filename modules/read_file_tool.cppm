@@ -26,12 +26,17 @@ export json rf_desc = json::parse(R"(
 )");
 // clang-format on
 
-export std::string readFile(const json& argument) {
-    auto path = argument["file_path"].get<std::filesystem::path>();
+// lsp needs this
+export std::string readFile(const std::filesystem::path &path) {
     std::ifstream file{path};
     if (!file)
         return std::strerror(errno);
     std::ostringstream ss;
     ss << file.rdbuf();
-    return std::format("{:?}", ss.str());
+    return ss.str();
+}
+
+export std::string readFileTool(const json &argument) {
+    return std::format(
+        "{:?}", readFile(argument["file_path"].get<std::filesystem::path>()));
 }

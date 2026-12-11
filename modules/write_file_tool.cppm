@@ -41,6 +41,7 @@ export std::string writeFile(const json &arguments) {
     if (!file)
         return std::strerror(errno);
     if (file << content) {
+        file.close();
         if (LSPClient::getStatus()) {
             auto abs = std::filesystem::absolute(path);
             syncLSP(path, "file://" + abs.string());
